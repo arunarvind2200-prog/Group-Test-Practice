@@ -6,18 +6,23 @@
   <title>Configure Test — MockTest</title>
   <link rel="stylesheet" href="/css/style.css" />
   <style>
-    .pdf-text-box { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-size: 12px; font-family: monospace; line-height: 1.6; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); margin-top: 8px; }
-    .q-row input, .q-row textarea, .q-row select { border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; font-size: 12px; font-family: inherit; background: var(--surface); color: var(--text); width: 100%; }
-    .q-row input:focus, .q-row textarea:focus, .q-row select:focus { outline: none; border-color: var(--primary); }
-    .q-row { display: grid; grid-template-columns: 36px 1fr 1fr 1fr 1fr 1fr 70px 120px; gap: 6px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .q-row { display: grid; grid-template-columns: 36px 190px 1fr 1fr 1fr 1fr 70px 130px; gap: 6px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .q-row.header { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 0; }
-    .q-row textarea { resize: none; height: 56px; }
+    .q-row input[type="text"], .q-row select { border: 1px solid var(--border); border-radius: 4px; padding: 5px 7px; font-size: 12px; font-family: inherit; background: var(--surface); color: var(--text); width: 100%; }
+    .q-row input:focus, .q-row select:focus { outline: none; border-color: var(--primary); }
+    .img-upload-cell { display: flex; flex-direction: column; gap: 4px; }
+    .img-upload-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; background: var(--surface2); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; font-size: 11px; color: var(--text-muted); width: 100%; transition: all 0.15s; }
+    .img-upload-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .img-upload-btn input[type="file"] { display: none; }
+    .q-img-preview { width: 100%; border-radius: 4px; border: 1px solid var(--border); display: none; cursor: pointer; max-height: 90px; object-fit: contain; background: #f8f9fa; }
+    .q-img-preview.has-image { display: block; }
     .step { display: none; }
     .step.active { display: block; }
     .step-nav { display: flex; gap: 8px; margin-bottom: 24px; }
-    .step-pill { padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--border); color: var(--text-muted); }
+    .step-pill { padding: 4px 14px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--border); color: var(--text-muted); }
     .step-pill.active { background: var(--primary); color: #fff; }
     .step-pill.done { background: var(--success-light); color: var(--success); }
+    .img-count-badge { font-size: 11px; color: var(--success); margin-left: 6px; }
   </style>
 </head>
 <body>
@@ -26,73 +31,57 @@
   <div class="flex-between mb-24">
     <div>
       <h1 class="page-title" id="page-title">Create Test</h1>
-      <p class="page-subtitle">Configure questions, subjects and answers</p>
+      <p class="page-subtitle">Add question images and configure answers</p>
     </div>
     <a href="/admin" class="btn btn-secondary">← Back to Dashboard</a>
   </div>
 
   <div id="alert" class="alert hidden"></div>
 
-  <div class="step-nav" id="step-nav">
+  <div class="step-nav">
     <div class="step-pill active" id="pill-1">1. Test Details</div>
-    <div class="step-pill" id="pill-2">2. Upload PDF</div>
-    <div class="step-pill" id="pill-3">3. Questions</div>
+    <div class="step-pill" id="pill-2">2. Questions</div>
   </div>
 
+  <!-- STEP 1: Test Name -->
   <div class="step active" id="step-1">
     <div class="card">
       <div class="card-title" style="margin-bottom:16px">Test Details</div>
       <div class="form-group">
         <label class="form-label">Test Name</label>
-        <input class="form-input" id="test-name" type="text" placeholder="e.g. IAT Physics Mock 1" />
+        <input class="form-input" id="test-name" type="text" placeholder="e.g. IAT Mock Test 1" />
       </div>
       <button onclick="createOrLoadTest()" class="btn btn-primary" id="create-btn">Create Test & Continue →</button>
     </div>
   </div>
 
+  <!-- STEP 2: Question Editor -->
   <div class="step" id="step-2">
     <div class="card mb-16">
-      <div class="card-title" style="margin-bottom:16px">Upload Question Paper PDF</div>
-      <p class="text-muted text-sm mb-16">Upload the PDF to extract text. You can then use it as a reference while filling in questions below.</p>
-      <div class="form-group">
-        <input type="file" id="pdf-file" accept=".pdf" class="form-input" style="padding:6px" />
-      </div>
-      <button onclick="uploadPDF()" class="btn btn-primary" id="upload-btn">Extract Text from PDF</button>
-      <span class="text-muted text-sm" id="upload-status" style="margin-left:12px"></span>
-    </div>
-
-    <div id="pdf-preview-section" class="card mb-16" style="display:none">
-      <div class="card-title" style="margin-bottom:8px">Extracted Text (use as reference)</div>
-      <div class="pdf-text-box" id="pdf-text-box"></div>
-    </div>
-
-    <div class="flex gap-8">
-      <button onclick="goToStep(3)" class="btn btn-primary">Continue to Questions →</button>
-      <button onclick="goToStep(1)" class="btn btn-secondary">← Back</button>
-    </div>
-  </div>
-
-  <div class="step" id="step-3">
-    <div class="card mb-16">
       <div class="flex-between mb-16">
-        <div class="card-title">Questions</div>
+        <div>
+          <div class="card-title">Questions
+            <span class="img-count-badge" id="img-count"></span>
+          </div>
+          <p class="text-muted text-sm mt-8">Upload a screenshot/image of each question. Fill Options A–D and select the correct answer and subject.</p>
+        </div>
         <div class="flex gap-8">
           <select id="bulk-subject" class="form-select" style="width:auto;font-size:13px">
-            <option value="">-- Fill subject for all empty --</option>
+            <option value="">-- Set subject for all empty --</option>
             <option value="Physics">Physics</option>
             <option value="Chemistry">Chemistry</option>
             <option value="Mathematics">Mathematics</option>
             <option value="Biology">Biology</option>
           </select>
           <button onclick="bulkFillSubject()" class="btn btn-sm btn-secondary">Apply</button>
-          <button onclick="addQuestion()" class="btn btn-sm btn-secondary">+ Add Row</button>
+          <button onclick="addRow()" class="btn btn-sm btn-secondary">+ Add Row</button>
         </div>
       </div>
 
       <div style="overflow-x:auto">
         <div class="q-row header">
           <div>#</div>
-          <div>Question Text</div>
+          <div>Question Image</div>
           <div>Option A</div>
           <div>Option B</div>
           <div>Option C</div>
@@ -104,11 +93,11 @@
       </div>
 
       <div class="flex gap-8 mt-16">
-        <button onclick="saveQuestions(false)" class="btn btn-primary" id="save-btn">Save Questions</button>
-        <button onclick="saveQuestions(true)" class="btn btn-success" id="publish-btn">Save & Publish Test</button>
-        <button onclick="goToStep(2)" class="btn btn-secondary">← Back</button>
+        <button onclick="saveQuestions(false)" class="btn btn-primary" id="save-btn">Save Draft</button>
+        <button onclick="saveQuestions(true)" class="btn btn-success" id="publish-btn">Save & Publish</button>
+        <button onclick="goToStep(1)" class="btn btn-secondary">← Back</button>
       </div>
-      <p class="text-muted text-sm mt-8">IAT pattern: 60 questions (15 each: Physics, Chemistry, Mathematics, Biology). +4 correct, −1 wrong.</p>
+      <p class="text-muted text-sm mt-8">IAT: 60 questions (15 each: Physics, Chemistry, Mathematics, Biology). +4 correct, −1 wrong.</p>
     </div>
   </div>
 </div>
@@ -118,6 +107,7 @@
 let testId = null, questions = [];
 const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
 const ANSWERS = ['A', 'B', 'C', 'D'];
+const imageStore = {};  // num -> base64 data URL
 
 (async () => {
   const me = await requireAuth('admin');
@@ -132,7 +122,11 @@ const ANSWERS = ['A', 'B', 'C', 'D'];
       const data = await api('GET', `/admin/tests/${tid}`);
       document.getElementById('test-name').value = data.name;
       questions = data.questions || [];
-      goToStep(3);
+      // Pre-populate imageStore from existing questions
+      for (const q of questions) {
+        if (q.image_data) imageStore[q.number] = q.image_data;
+      }
+      goToStep(2);
     } catch (err) {
       showAlert(document.getElementById('alert'), 'Failed to load test: ' + err.message);
     }
@@ -140,22 +134,20 @@ const ANSWERS = ['A', 'B', 'C', 'D'];
 })();
 
 function goToStep(n) {
-  [1, 2, 3].forEach(i => {
+  [1, 2].forEach(i => {
     document.getElementById(`step-${i}`).classList.toggle('active', i === n);
     const pill = document.getElementById(`pill-${i}`);
     pill.classList.toggle('active', i === n);
     pill.classList.toggle('done', i < n);
   });
-  if (n === 3) renderQRows();
+  if (n === 2) renderQRows();
 }
 
 async function createOrLoadTest() {
   const name = document.getElementById('test-name').value.trim();
   if (!name) return showAlert(document.getElementById('alert'), 'Enter a test name');
-
   const btn = document.getElementById('create-btn');
   btn.disabled = true; btn.textContent = 'Creating...';
-
   try {
     if (!testId) {
       const t = await api('POST', '/admin/tests', { name });
@@ -171,32 +163,6 @@ async function createOrLoadTest() {
   }
 }
 
-async function uploadPDF() {
-  const file = document.getElementById('pdf-file').files[0];
-  if (!file) return showAlert(document.getElementById('alert'), 'Select a PDF file');
-
-  const btn = document.getElementById('upload-btn');
-  const status = document.getElementById('upload-status');
-  btn.disabled = true; btn.textContent = 'Extracting...';
-  status.textContent = '';
-
-  const fd = new FormData();
-  fd.append('pdf', file);
-
-  try {
-    const result = await api('POST', `/admin/tests/${testId}/pdf`, fd);
-    const text = result.text || '';
-    document.getElementById('pdf-text-box').textContent = text;
-    document.getElementById('pdf-preview-section').style.display = '';
-    status.textContent = `Extracted ${text.length.toLocaleString()} characters`;
-    showAlert(document.getElementById('alert'), 'PDF text extracted! Use it as reference while filling questions.', 'success');
-  } catch (err) {
-    showAlert(document.getElementById('alert'), 'PDF extraction failed: ' + err.message);
-  } finally {
-    btn.disabled = false; btn.textContent = 'Extract Text from PDF';
-  }
-}
-
 function renderQRows() {
   const count = Math.max(60, questions.length);
   const rows = [];
@@ -205,6 +171,16 @@ function renderQRows() {
     rows.push(makeRow(i + 1, q));
   }
   document.getElementById('q-rows').innerHTML = rows.join('');
+
+  // Restore image previews after render
+  for (const [num, dataUrl] of Object.entries(imageStore)) {
+    const preview = document.getElementById(`qimg-${num}`);
+    if (preview && dataUrl) {
+      preview.src = dataUrl;
+      preview.classList.add('has-image');
+    }
+  }
+  updateImgCount();
 }
 
 function makeRow(num, q) {
@@ -217,8 +193,14 @@ function makeRow(num, q) {
 
   return `
     <div class="q-row" data-num="${num}">
-      <div style="padding-top:4px;font-weight:600;font-size:12px;color:var(--text-muted)">${num}</div>
-      <div><textarea placeholder="Question text..." data-field="text">${escapeHtml(q.text || '')}</textarea></div>
+      <div style="padding-top:6px;font-weight:600;font-size:12px;color:var(--text-muted)">${num}</div>
+      <div class="img-upload-cell">
+        <label class="img-upload-btn">
+          <input type="file" accept="image/*" onchange="loadImage(this, ${num})" />
+          📷 Upload Image
+        </label>
+        <img id="qimg-${num}" class="q-img-preview" onclick="this.previousElementSibling.querySelector('input').click()" title="Click to change" />
+      </div>
       <div><input type="text" placeholder="Option A" data-field="option_a" value="${escapeHtml(q.option_a || '')}" /></div>
       <div><input type="text" placeholder="Option B" data-field="option_b" value="${escapeHtml(q.option_b || '')}" /></div>
       <div><input type="text" placeholder="Option C" data-field="option_c" value="${escapeHtml(q.option_c || '')}" /></div>
@@ -234,7 +216,29 @@ function makeRow(num, q) {
   `;
 }
 
-function addQuestion() {
+function loadImage(input, num) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl = e.target.result;
+    imageStore[num] = dataUrl;
+    const preview = document.getElementById(`qimg-${num}`);
+    if (preview) {
+      preview.src = dataUrl;
+      preview.classList.add('has-image');
+    }
+    updateImgCount();
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateImgCount() {
+  const count = Object.keys(imageStore).length;
+  document.getElementById('img-count').textContent = count > 0 ? `(${count} images uploaded)` : '';
+}
+
+function addRow() {
   const rows = document.getElementById('q-rows');
   const num = rows.children.length + 1;
   rows.insertAdjacentHTML('beforeend', makeRow(num, {}));
@@ -252,17 +256,28 @@ function collectQuestions() {
   const rows = document.querySelectorAll('#q-rows .q-row');
   const qs = [];
   rows.forEach((row, i) => {
-    const text = row.querySelector('[data-field="text"]').value.trim();
-    if (!text) return;
+    const num = i + 1;
+    const optA = row.querySelector('[data-field="option_a"]').value.trim();
+    const optB = row.querySelector('[data-field="option_b"]').value.trim();
+    const optC = row.querySelector('[data-field="option_c"]').value.trim();
+    const optD = row.querySelector('[data-field="option_d"]').value.trim();
+    const answer = row.querySelector('[data-field="correct_answer"]').value;
+    const subject = row.querySelector('[data-field="subject"]').value;
+    const imageData = imageStore[num] || null;
+
+    // Only include rows that have at least an image or options
+    if (!imageData && !optA && !optB) return;
+
     qs.push({
-      number: i + 1,
-      text,
-      option_a: row.querySelector('[data-field="option_a"]').value.trim(),
-      option_b: row.querySelector('[data-field="option_b"]').value.trim(),
-      option_c: row.querySelector('[data-field="option_c"]').value.trim(),
-      option_d: row.querySelector('[data-field="option_d"]').value.trim(),
-      correct_answer: row.querySelector('[data-field="correct_answer"]').value || null,
-      subject: row.querySelector('[data-field="subject"]').value || null,
+      number: num,
+      text: null,
+      image_data: imageData,
+      option_a: optA,
+      option_b: optB,
+      option_c: optC,
+      option_d: optD,
+      correct_answer: answer || null,
+      subject: subject || null,
     });
   });
   return qs;
@@ -270,7 +285,7 @@ function collectQuestions() {
 
 async function saveQuestions(andPublish) {
   const qs = collectQuestions();
-  if (!qs.length) return showAlert(document.getElementById('alert'), 'Add at least one question');
+  if (!qs.length) return showAlert(document.getElementById('alert'), 'Add at least one question with an image or options');
 
   const btn = andPublish ? document.getElementById('publish-btn') : document.getElementById('save-btn');
   btn.disabled = true;
@@ -280,7 +295,7 @@ async function saveQuestions(andPublish) {
     await api('PUT', `/admin/tests/${testId}/questions`, { questions: qs });
     if (andPublish) {
       await api('PUT', `/admin/tests/${testId}/status`, { status: 'available' });
-      showAlert(document.getElementById('alert'), `Test published with ${qs.length} questions! Students can now take it.`, 'success');
+      showAlert(document.getElementById('alert'), `Test published with ${qs.length} questions!`, 'success');
     } else {
       showAlert(document.getElementById('alert'), `${qs.length} questions saved as draft.`, 'success');
     }
@@ -288,7 +303,7 @@ async function saveQuestions(andPublish) {
     showAlert(document.getElementById('alert'), err.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = andPublish ? 'Save & Publish Test' : 'Save Questions';
+    btn.textContent = andPublish ? 'Save & Publish' : 'Save Draft';
   }
 }
 </script>

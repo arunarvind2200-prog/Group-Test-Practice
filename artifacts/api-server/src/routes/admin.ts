@@ -1,16 +1,9 @@
 import { Router } from "express";
-import multer from "multer";
 import db, { runTransaction } from "../db.js";
 import { requireAdmin } from "../middleware/auth.js";
-import { parsePdf } from "../services/pdf.js";
 
 const router = Router();
 router.use(requireAdmin);
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
-});
 
 router.get("/tests", (_req, res) => {
   const tests = db
@@ -53,34 +46,17 @@ router.get("/tests/:id", (req, res) => {
   res.json({ ...test, questions });
 });
 
-router.post(
-  "/tests/:id/pdf",
-  upload.single("pdf"),
-  async (req: any, res: any) => {
-    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
-    try {
-      const text = await parsePdf(req.file.buffer);
-      db.prepare("UPDATE tests SET pdf_text = ? WHERE id = ?").run(
-        text,
-        Number(req.params.id)
-      );
-      res.json({ text });
-    } catch (err: any) {
-      res.status(500).json({ error: "Failed to parse PDF: " + err.message });
-    }
-  }
-);
-
 router.put("/tests/:id/questions", (req, res) => {
   const { questions } = req.body;
   if (!Array.isArray(questions))
     return res.status(400).json({ error: "Questions must be an array" });
 
   const upsert = db.prepare(`
-    INSERT INTO questions (test_id, number, text, option_a, option_b, option_c, option_d, correct_answer, subject)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO questions (test_id, number, text, image_data, option_a, option_b, option_c, option_d, correct_answer, subject)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(test_id, number) DO UPDATE SET
       text = excluded.text,
+      image_data = excluded.image_data,
       option_a = excluded.option_a,
       option_b = excluded.option_b,
       option_c = excluded.option_c,
@@ -94,7 +70,8 @@ router.put("/tests/:id/questions", (req, res) => {
       upsert.run(
         Number(req.params.id),
         q.number,
-        q.text || "",
+        q.text || null,
+        q.image_data || null,
         q.option_a || "",
         q.option_b || "",
         q.option_c || "",
@@ -118,6 +95,15 @@ router.put("/tests/:id/status", (req, res) => {
     return res.status(400).json({ error: "Invalid status" });
   db.prepare("UPDATE tests SET status = ? WHERE id = ?").run(
     status,
+    Number(req.params.id)
+  );
+  res.json({ ok: true });
+});
+
+router.put("/tests/:id/leaderboard", (req, res) => {
+  const { visible } = req.body;
+  db.prepare("UPDATE tests SET leaderboard_visible = ? WHERE id = ?").run(
+    visible ? 1 : 0,
     Number(req.params.id)
   );
   res.json({ ok: true });

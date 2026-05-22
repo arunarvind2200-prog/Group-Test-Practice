@@ -8,7 +8,7 @@ router.use(requireStudent);
 router.get("/tests", (req, res) => {
   const tests = db
     .prepare(
-      `SELECT t.id, t.name, t.status,
+      `SELECT t.id, t.name, t.status, t.leaderboard_visible,
       (SELECT COUNT(*) FROM questions WHERE test_id = t.id) as question_count,
       (SELECT id FROM attempts WHERE test_id = t.id AND user_id = ? AND status = 'submitted') as submitted_attempt_id,
       (SELECT id FROM attempts WHERE test_id = t.id AND user_id = ? AND status = 'in_progress') as active_attempt_id
@@ -55,9 +55,16 @@ router.get("/attempts/:id", (req, res) => {
   const test = db
     .prepare("SELECT id, name FROM tests WHERE id = ?")
     .get(attempt.test_id);
+
+  // Convert SQLite datetime "YYYY-MM-DD HH:MM:SS" → ISO string so JS can parse it
+  const startedAtRaw: string = attempt.started_at || "";
+  const startedAtIso = startedAtRaw.includes("T")
+    ? startedAtRaw
+    : startedAtRaw.replace(" ", "T") + "Z";
+
   const questions = db
     .prepare(
-      "SELECT id, number, text, option_a, option_b, option_c, option_d, subject FROM questions WHERE test_id = ? ORDER BY number"
+      "SELECT id, number, text, image_data, option_a, option_b, option_c, option_d, subject FROM questions WHERE test_id = ? ORDER BY number"
     )
     .all(attempt.test_id);
   const answers = db
@@ -66,7 +73,12 @@ router.get("/attempts/:id", (req, res) => {
     )
     .all(Number(req.params.id));
 
-  res.json({ attempt, test, questions, answers });
+  res.json({
+    attempt: { ...attempt, started_at: startedAtIso },
+    test,
+    questions,
+    answers,
+  });
 });
 
 router.put("/attempts/:id/answer", (req, res) => {

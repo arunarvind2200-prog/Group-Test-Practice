@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Results — MockTest</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .q-image-thumb { max-width: 100%; max-height: 200px; object-fit: contain; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 12px; display: block; background: #f8fafc; }
+  </style>
 </head>
 <body>
 <div id="header-mount"></div>
@@ -93,7 +96,7 @@ function renderScoreCards() {
   const correct = allQuestions.filter(q => q.status === 'correct').length;
   const wrong = allQuestions.filter(q => q.status === 'wrong').length;
   const unattempted = allQuestions.filter(q => q.status === 'unattempted').length;
-  const pct = Math.round((r.total_score / r.max_score) * 100);
+  const pct = r.max_score > 0 ? Math.round((r.total_score / r.max_score) * 100) : 0;
 
   document.getElementById('score-cards').innerHTML = `
     <div class="stat-card" style="border-left:4px solid var(--primary)">
@@ -122,7 +125,6 @@ function renderScoreCards() {
 function renderSubjectBreakdown() {
   const stats = results.subject_stats;
   const subjects = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
-  const maxPerSubject = 60;
 
   document.getElementById('subject-breakdown').innerHTML = subjects.map(s => {
     const st = stats[s] || { correct: 0, wrong: 0, unattempted: 0, score: 0 };
@@ -190,7 +192,14 @@ function renderQuestions() {
       return `<div class="${cls}"><strong>${key}.</strong> ${escapeHtml(optTexts[i] || '')}</div>`;
     }).join('');
 
+    // Question content: image or text
+    const questionContent = q.image_data
+      ? `<img src="${q.image_data}" class="q-image-thumb" alt="Question ${q.number}" />`
+      : (q.text ? `<p style="white-space:pre-wrap;font-size:14px;margin-bottom:16px">${escapeHtml(q.text)}</p>` : '');
+
     const timeStr = q.time_spent > 0 ? `${q.time_spent}s` : '—';
+    const previewText = q.text ? q.text.substring(0, 80) : `[Image Question ${q.number}]`;
+
     const aiSection = q.status !== 'correct' ? `
       <div id="ai-${q.id}">
         ${q.ai_solution
@@ -202,7 +211,7 @@ function renderQuestions() {
       <div class="question-review-item">
         <div class="qr-header ${statusColors[q.status]}" onclick="toggleQuestion(${q.id})">
           <span style="font-weight:700;min-width:36px;color:var(--text-muted)">Q${q.number}</span>
-          <span style="flex:1;font-size:13px">${escapeHtml(q.text.substring(0, 100))}${q.text.length > 100 ? '...' : ''}</span>
+          <span style="flex:1;font-size:13px">${escapeHtml(previewText)}${q.text && q.text.length > 80 ? '...' : ''}</span>
           <div class="flex gap-8 flex-shrink-0">
             ${subjectBadge(q.subject)}
             ${q.chapter ? `<span class="badge badge-gray" style="font-size:11px">${escapeHtml(q.chapter)}</span>` : ''}
@@ -211,11 +220,11 @@ function renderQuestions() {
           </div>
         </div>
         <div class="qr-body" id="qr-body-${q.id}">
-          <p style="white-space:pre-wrap;font-size:14px;margin-bottom:16px">${escapeHtml(q.text)}</p>
+          ${questionContent}
           <div class="qr-options">${optionsHtml}</div>
           <p class="text-sm text-muted mt-8">
             Your answer: <strong>${q.selected_answer || '—'}</strong> &nbsp;·&nbsp;
-            Correct: <strong style="color:var(--success)">${q.correct_answer}</strong> &nbsp;·&nbsp;
+            Correct: <strong style="color:var(--success)">${q.correct_answer || '—'}</strong> &nbsp;·&nbsp;
             Time: ${timeStr} &nbsp;·&nbsp;
             Points: <strong style="color:${q.points >= 0 ? 'var(--success)' : 'var(--danger)'}">${q.points > 0 ? '+' : ''}${q.points}</strong>
           </p>
@@ -232,7 +241,7 @@ function toggleQuestion(id) {
 
 async function enrichWithAI(attemptId, questionIds) {
   const statusEl = document.getElementById('ai-status');
-  statusEl.textContent = `Loading AI solutions for ${questionIds.length} questions...`;
+  statusEl.textContent = `Generating AI solutions for ${questionIds.length} questions...`;
   statusEl.classList.remove('hidden');
 
   const BATCH = 5;
@@ -249,7 +258,7 @@ async function enrichWithAI(attemptId, questionIds) {
         q.ai_solution = data.solution;
         q.chapter = data.chapter;
 
-        if (q.subject && data.chapter) {
+        if (q.subject && data.chapter && data.chapter !== 'Unknown') {
           if (!chapterData[q.subject]) chapterData[q.subject] = {};
           if (!chapterData[q.subject][data.chapter]) chapterData[q.subject][data.chapter] = { correct: 0, total: 0 };
           chapterData[q.subject][data.chapter].total++;

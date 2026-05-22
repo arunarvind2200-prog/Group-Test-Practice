@@ -43,12 +43,7 @@ router.get("/attempts/:id/results", (req, res) => {
   const subjects = ["Physics", "Chemistry", "Mathematics", "Biology"];
   const subjectStats: Record<
     string,
-    {
-      correct: number;
-      wrong: number;
-      unattempted: number;
-      score: number;
-    }
+    { correct: number; wrong: number; unattempted: number; score: number }
   > = {};
   for (const s of subjects)
     subjectStats[s] = { correct: 0, wrong: 0, unattempted: 0, score: 0 };
@@ -82,15 +77,14 @@ router.get("/attempts/:id/results", (req, res) => {
     }
 
     const aiCached = db
-      .prepare(
-        "SELECT solution, chapter FROM ai_cache WHERE question_id = ?"
-      )
+      .prepare("SELECT solution, chapter FROM ai_cache WHERE question_id = ?")
       .get(q.id) as any;
 
     questionResults.push({
       id: q.id,
       number: q.number,
       text: q.text,
+      image_data: q.image_data || null,
       option_a: q.option_a,
       option_b: q.option_b,
       option_c: q.option_c,
@@ -136,9 +130,7 @@ router.post("/attempts/:id/ai-enrich", async (req, res) => {
 
   for (const qid of question_ids) {
     const cached = db
-      .prepare(
-        "SELECT solution, chapter FROM ai_cache WHERE question_id = ?"
-      )
+      .prepare("SELECT solution, chapter FROM ai_cache WHERE question_id = ?")
       .get(Number(qid)) as any;
     if (cached) {
       results[qid] = { solution: cached.solution, chapter: cached.chapter };
@@ -160,10 +152,9 @@ router.post("/attempts/:id/ai-enrich", async (req, res) => {
         "INSERT OR REPLACE INTO ai_cache (question_id, solution, chapter) VALUES (?, ?, ?)"
       ).run(Number(qid), solution, chapter);
       results[qid] = { solution, chapter };
-    } catch {
+    } catch (err: any) {
       results[qid] = {
-        solution:
-          "Unable to generate solution. Check API key configuration.",
+        solution: `AI error: ${err.message || "Unknown error"}`,
         chapter: "Unknown",
       };
     }

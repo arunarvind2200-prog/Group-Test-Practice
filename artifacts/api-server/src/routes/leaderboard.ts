@@ -10,7 +10,13 @@ router.get("/:testId", (req, res) => {
   const userId = req.session.userId!;
   const role = req.session.role;
 
+  const test = db
+    .prepare("SELECT id, name, leaderboard_visible FROM tests WHERE id = ?")
+    .get(testId) as any;
+  if (!test) return res.status(404).json({ error: "Test not found" });
+
   if (role !== "admin") {
+    // Students need to have submitted first
     const myAttempt = db
       .prepare(
         "SELECT id FROM attempts WHERE test_id = ? AND user_id = ? AND status = 'submitted'"
@@ -20,12 +26,13 @@ router.get("/:testId", (req, res) => {
       return res
         .status(403)
         .json({ error: "Submit the test first to view the leaderboard" });
-  }
 
-  const test = db
-    .prepare("SELECT id, name FROM tests WHERE id = ?")
-    .get(testId) as any;
-  if (!test) return res.status(404).json({ error: "Test not found" });
+    // Check leaderboard visibility toggle
+    if (!test.leaderboard_visible)
+      return res
+        .status(403)
+        .json({ error: "Leaderboard is not yet enabled for this test" });
+  }
 
   const attempts = db
     .prepare(
@@ -60,7 +67,11 @@ router.get("/:testId", (req, res) => {
     .sort((a, b) => b.score - a.score || b.accuracy - a.accuracy)
     .map((a, i) => ({ ...a, rank: i + 1 }));
 
-  res.json({ test, leaderboard, my_user_id: userId });
+  res.json({
+    test,
+    leaderboard,
+    my_user_id: userId,
+  });
 });
 
 export default router;

@@ -31,6 +31,7 @@ db.exec(`
     name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'draft',
     pdf_text TEXT,
+    leaderboard_visible INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -38,7 +39,8 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     test_id INTEGER NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
     number INTEGER NOT NULL,
-    text TEXT NOT NULL,
+    text TEXT,
+    image_data TEXT,
     option_a TEXT,
     option_b TEXT,
     option_c TEXT,
@@ -81,6 +83,11 @@ db.exec(`
     generated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
+
+// Migrations for existing DBs
+try { db.exec("ALTER TABLE questions ADD COLUMN image_data TEXT"); } catch {}
+try { db.exec("ALTER TABLE questions ADD COLUMN text TEXT"); } catch {}
+try { db.exec("ALTER TABLE tests ADD COLUMN leaderboard_visible INTEGER NOT NULL DEFAULT 0"); } catch {}
 
 export function runTransaction(fn: () => void): void {
   db.exec("BEGIN");

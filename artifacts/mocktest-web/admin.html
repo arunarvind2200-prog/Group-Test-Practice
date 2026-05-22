@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Dashboard — MockTest</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .toggle-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid; transition: all 0.15s; }
+    .toggle-btn.on { background: var(--success-light); color: var(--success); border-color: #86efac; }
+    .toggle-btn.off { background: #f1f5f9; color: var(--text-muted); border-color: var(--border); }
+  </style>
 </head>
 <body>
 <div id="header-mount"></div>
@@ -42,12 +47,13 @@
             <th>Status</th>
             <th>Questions</th>
             <th>Submissions</th>
+            <th>Leaderboard</th>
             <th>Created</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody id="tests-body">
-          <tr><td colspan="6" class="text-muted" style="text-align:center;padding:32px">Loading...</td></tr>
+          <tr><td colspan="7" class="text-muted" style="text-align:center;padding:32px">Loading...</td></tr>
         </tbody>
       </table>
     </div>
@@ -103,7 +109,7 @@ async function loadAll() {
 function renderTests() {
   const tbody = document.getElementById('tests-body');
   if (!tests.length) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">📝</div><div class="empty-title">No tests yet</div><p>Create your first test to get started.</p></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><div class="empty-icon">📝</div><div class="empty-title">No tests yet</div><p>Create your first test to get started.</p></div></td></tr>';
     return;
   }
   tbody.innerHTML = tests.map(t => `
@@ -114,11 +120,17 @@ function renderTests() {
         : '<span class="badge badge-gray">Draft</span>'}</td>
       <td>${t.question_count}</td>
       <td>${t.attempt_count}</td>
+      <td>
+        <button onclick="toggleLeaderboard(${t.id}, ${t.leaderboard_visible})"
+          class="toggle-btn ${t.leaderboard_visible ? 'on' : 'off'}" id="lb-toggle-${t.id}">
+          ${t.leaderboard_visible ? '🔓 Visible' : '🔒 Hidden'}
+        </button>
+      </td>
       <td>${new Date(t.created_at).toLocaleDateString()}</td>
       <td>
         <div class="flex gap-8">
           <a href="/admin-upload?testId=${t.id}" class="btn btn-sm btn-secondary">Edit</a>
-          <a href="/leaderboard?testId=${t.id}" class="btn btn-sm btn-secondary">Leaderboard</a>
+          <a href="/leaderboard?testId=${t.id}" class="btn btn-sm btn-secondary">View LB</a>
           ${t.status === 'draft'
             ? `<button onclick="toggleStatus(${t.id},'available')" class="btn btn-sm btn-success">Publish</button>`
             : `<button onclick="toggleStatus(${t.id},'draft')" class="btn btn-sm btn-secondary">Unpublish</button>`}
@@ -139,11 +151,25 @@ function renderStudents() {
     <tr>
       <td><strong>${escapeHtml(s.username)}</strong></td>
       <td>${new Date(s.created_at).toLocaleDateString()}</td>
-      <td>
-        <button onclick="deleteStudent(${s.id},'${escapeHtml(s.username)}')" class="btn btn-sm btn-danger">Delete</button>
-      </td>
+      <td><button onclick="deleteStudent(${s.id},'${escapeHtml(s.username)}')" class="btn btn-sm btn-danger">Delete</button></td>
     </tr>
   `).join('');
+}
+
+async function toggleLeaderboard(id, currentVisible) {
+  const newVisible = !currentVisible;
+  try {
+    await api('PUT', `/admin/tests/${id}/leaderboard`, { visible: newVisible });
+    const btn = document.getElementById(`lb-toggle-${id}`);
+    if (btn) {
+      btn.className = `toggle-btn ${newVisible ? 'on' : 'off'}`;
+      btn.textContent = newVisible ? '🔓 Visible' : '🔒 Hidden';
+      btn.setAttribute('onclick', `toggleLeaderboard(${id}, ${newVisible ? 1 : 0})`);
+    }
+    // Update local state
+    const t = tests.find(t => t.id === id);
+    if (t) t.leaderboard_visible = newVisible ? 1 : 0;
+  } catch (err) { showAlert(document.getElementById('alert'), err.message); }
 }
 
 async function toggleStatus(id, status) {
