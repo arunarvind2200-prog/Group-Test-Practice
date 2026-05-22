@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container" style="max-width:600px">
+  <h1 class="page-title">Settings</h1>
+  <p class="page-subtitle">Configure platform settings</p>
+
+  <div id="alert" class="alert hidden"></div>
+
+  <div class="card mb-16">
+    <div class="card-header">
+      <span class="card-title">AI Integration</span>
+    </div>
+    <form onsubmit="saveApiKey(event)">
+      <div class="form-group">
+        <label class="form-label">OpenRouter API Key</label>
+        <input class="form-input" id="api-key" type="password" placeholder="sk-or-..." autocomplete="off" />
+        <p class="form-hint" id="key-status">Loading current status...</p>
+      </div>
+      <div class="form-hint mb-16">
+        Used for AI chapter classification and solution generation. Get a free key at <a href="https://openrouter.ai" target="_blank">openrouter.ai</a>
+      </div>
+      <button class="btn btn-primary" type="submit">Save API Key</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Change Password</span>
+    </div>
+    <form onsubmit="changePassword(event)">
+      <div class="form-group">
+        <label class="form-label">Current Password</label>
+        <input class="form-input" id="curr-pass" type="password" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password</label>
+        <input class="form-input" id="new-pass" type="password" required />
+      </div>
+      <button class="btn btn-primary" type="submit">Change Password</button>
+    </form>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+(async () => {
+  const user = await requireAuth('admin');
+  if (!user) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(user, '/admin-settings');
+  try {
+    const settings = await api('GET', '/admin/settings');
+    if (settings.openrouter_api_key) {
+      document.getElementById('key-status').textContent = `Current key: ${settings.openrouter_api_key}`;
+    } else {
+      document.getElementById('key-status').textContent = 'No API key set yet.';
+    }
+  } catch {}
+})();
+
+async function saveApiKey(e) {
+  e.preventDefault();
+  const key = document.getElementById('api-key').value.trim();
+  if (!key) return showAlert(document.getElementById('alert'), 'Enter an API key');
+  try {
+    await api('PUT', '/admin/settings', { openrouter_api_key: key });
+    document.getElementById('api-key').value = '';
+    showAlert(document.getElementById('alert'), 'API key saved successfully', 'success');
+    document.getElementById('key-status').textContent = 'Key saved (sk-...' + key.slice(-6) + ')';
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const curr = document.getElementById('curr-pass').value;
+  const nw = document.getElementById('new-pass').value;
+  try {
+    await api('POST', '/auth/change-password', { current_password: curr, new_password: nw });
+    document.getElementById('curr-pass').value = '';
+    document.getElementById('new-pass').value = '';
+    showAlert(document.getElementById('alert'), 'Password changed successfully', 'success');
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  }
+}
+</script>
+</body>
+</html>

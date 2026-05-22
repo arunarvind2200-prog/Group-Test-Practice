@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container">
+  <div class="flex-between mb-24">
+    <div>
+      <h1 class="page-title">Admin Dashboard</h1>
+      <p class="page-subtitle">Manage tests and students</p>
+    </div>
+    <a href="/admin-upload" class="btn btn-primary">+ Create Test</a>
+  </div>
+
+  <div id="alert" class="alert hidden"></div>
+
+  <div class="grid-2" style="margin-bottom:24px">
+    <div id="stats-tests" class="stat-card">
+      <div class="stat-label">Total Tests</div>
+      <div class="stat-value" id="stat-tests">—</div>
+    </div>
+    <div id="stats-students" class="stat-card">
+      <div class="stat-label">Students</div>
+      <div class="stat-value" id="stat-students">—</div>
+    </div>
+  </div>
+
+  <div class="card mb-24">
+    <div class="card-header">
+      <span class="card-title">Tests</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Status</th>
+            <th>Questions</th>
+            <th>Submissions</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tests-body">
+          <tr><td colspan="6" class="text-muted" style="text-align:center;padding:32px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Students</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Registered</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="students-body">
+          <tr><td colspan="3" class="text-muted" style="text-align:center;padding:32px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+let tests = [], students = [];
+
+(async () => {
+  const user = await requireAuth('admin');
+  if (!user) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(user, '/admin');
+  await loadAll();
+})();
+
+async function loadAll() {
+  try {
+    [tests, students] = await Promise.all([
+      api('GET', '/admin/tests'),
+      api('GET', '/admin/students'),
+    ]);
+    document.getElementById('stat-tests').textContent = tests.length;
+    document.getElementById('stat-students').textContent = students.length;
+    renderTests();
+    renderStudents();
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  }
+}
+
+function renderTests() {
+  const tbody = document.getElementById('tests-body');
+  if (!tests.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">📝</div><div class="empty-title">No tests yet</div><p>Create your first test to get started.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = tests.map(t => `
+    <tr>
+      <td><strong>${escapeHtml(t.name)}</strong></td>
+      <td>${t.status === 'available'
+        ? '<span class="badge badge-green">Available</span>'
+        : '<span class="badge badge-gray">Draft</span>'}</td>
+      <td>${t.question_count}</td>
+      <td>${t.attempt_count}</td>
+      <td>${new Date(t.created_at).toLocaleDateString()}</td>
+      <td>
+        <div class="flex gap-8">
+          <a href="/admin-upload?testId=${t.id}" class="btn btn-sm btn-secondary">Edit</a>
+          <a href="/leaderboard?testId=${t.id}" class="btn btn-sm btn-secondary">Leaderboard</a>
+          ${t.status === 'draft'
+            ? `<button onclick="toggleStatus(${t.id},'available')" class="btn btn-sm btn-success">Publish</button>`
+            : `<button onclick="toggleStatus(${t.id},'draft')" class="btn btn-sm btn-secondary">Unpublish</button>`}
+          <button onclick="deleteTest(${t.id},'${escapeHtml(t.name)}')" class="btn btn-sm btn-danger">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderStudents() {
+  const tbody = document.getElementById('students-body');
+  if (!students.length) {
+    tbody.innerHTML = '<tr><td colspan="3"><div class="empty"><div class="empty-icon">👤</div><div class="empty-title">No students yet</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = students.map(s => `
+    <tr>
+      <td><strong>${escapeHtml(s.username)}</strong></td>
+      <td>${new Date(s.created_at).toLocaleDateString()}</td>
+      <td>
+        <button onclick="deleteStudent(${s.id},'${escapeHtml(s.username)}')" class="btn btn-sm btn-danger">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function toggleStatus(id, status) {
+  try {
+    await api('PUT', `/admin/tests/${id}/status`, { status });
+    await loadAll();
+  } catch (err) { showAlert(document.getElementById('alert'), err.message); }
+}
+
+async function deleteTest(id, name) {
+  if (!confirm(`Delete test "${name}"? This cannot be undone.`)) return;
+  try {
+    await api('DELETE', `/admin/tests/${id}`);
+    await loadAll();
+  } catch (err) { showAlert(document.getElementById('alert'), err.message); }
+}
+
+async function deleteStudent(id, username) {
+  if (!confirm(`Delete student "${username}"?`)) return;
+  try {
+    await api('DELETE', `/admin/students/${id}`);
+    await loadAll();
+  } catch (err) { showAlert(document.getElementById('alert'), err.message); }
+}
+</script>
+</body>
+</html>

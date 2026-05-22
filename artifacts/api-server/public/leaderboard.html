@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leaderboard — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container">
+  <div class="flex-between mb-24">
+    <div>
+      <h1 class="page-title" id="test-name">Leaderboard</h1>
+      <p class="page-subtitle">All student rankings for this test</p>
+    </div>
+    <a id="back-btn" href="/student" class="btn btn-secondary">← Back</a>
+  </div>
+
+  <div id="alert" class="alert hidden"></div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Student</th>
+            <th>Score</th>
+            <th>Correct</th>
+            <th>Wrong</th>
+            <th>Unattempted</th>
+            <th>Accuracy</th>
+            <th>Submitted</th>
+          </tr>
+        </thead>
+        <tbody id="lb-body">
+          <tr><td colspan="8" style="text-align:center;padding:32px"><span class="spinner"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+(async () => {
+  const me = await requireAuth();
+  if (!me) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(me, '');
+  if (me.role === 'admin') document.getElementById('back-btn').href = '/admin';
+
+  const testId = getParam('testId');
+  if (!testId) { showAlert(document.getElementById('alert'), 'No test specified'); return; }
+
+  try {
+    const { test, leaderboard, my_user_id } = await api('GET', `/leaderboard/${testId}`);
+    document.getElementById('test-name').textContent = test.name + ' — Leaderboard';
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const tbody = document.getElementById('lb-body');
+    if (!leaderboard.length) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="empty-icon">📊</div><div class="empty-title">No submissions yet</div></div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = leaderboard.map(row => {
+      const isMe = row.user_id === my_user_id;
+      return `
+        <tr class="${row.rank <= 3 ? 'rank-' + row.rank : ''}" style="${isMe ? 'background:var(--primary-light)' : ''}">
+          <td><strong>${medals[row.rank - 1] || '#' + row.rank}</strong></td>
+          <td>${escapeHtml(row.username)}${isMe ? ' <span class="badge badge-blue">You</span>' : ''}</td>
+          <td><strong style="font-size:16px">${row.score}</strong> <span class="text-muted text-sm">/ 240</span></td>
+          <td style="color:var(--success)">${row.correct}</td>
+          <td style="color:var(--danger)">${row.wrong}</td>
+          <td style="color:var(--text-muted)">${row.unattempted}</td>
+          <td><strong>${row.accuracy}%</strong></td>
+          <td class="text-sm text-muted">${new Date(row.submitted_at).toLocaleString()}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MockTest — Login</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>Mock<span>Test</span></h1>
+      <p>Group exam practice platform</p>
+    </div>
+
+    <div id="alert" class="alert hidden"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-login" onclick="showTab('login')">Login</button>
+      <button class="tab-btn" id="tab-register" onclick="showTab('register')">Register</button>
+    </div>
+
+    <form id="form-login" onsubmit="doLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" id="login-username" type="text" autocomplete="username" required placeholder="Enter username" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+      </div>
+      <button class="btn btn-primary btn-lg" style="width:100%" type="submit" id="login-btn">Login</button>
+      <p class="text-muted text-sm mt-12" style="text-align:center">Admin: username <strong>atharva</strong>, default password <strong>atharva</strong></p>
+    </form>
+
+    <form id="form-register" class="hidden" onsubmit="doRegister(event)">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" id="reg-username" type="text" required placeholder="Choose a username" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" id="reg-password" type="password" required placeholder="Choose a password (min 4 chars)" />
+      </div>
+      <button class="btn btn-primary btn-lg" style="width:100%" type="submit">Create Account</button>
+    </form>
+  </div>
+</div>
+<script src="/js/utils.js"></script>
+<script>
+  (async () => {
+    const me = await getMe();
+    if (me) window.location.href = me.role === 'admin' ? '/admin' : '/student';
+  })();
+
+  function showTab(t) {
+    document.getElementById('form-login').classList.toggle('hidden', t !== 'login');
+    document.getElementById('form-register').classList.toggle('hidden', t !== 'register');
+    document.getElementById('tab-login').classList.toggle('active', t === 'login');
+    document.getElementById('tab-register').classList.toggle('active', t === 'register');
+    hideAlert(document.getElementById('alert'));
+  }
+
+  async function doLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true; btn.textContent = 'Logging in...';
+    try {
+      const user = await api('POST', '/auth/login', {
+        username: document.getElementById('login-username').value,
+        password: document.getElementById('login-password').value,
+      });
+      window.location.href = user.role === 'admin' ? '/admin' : '/student';
+    } catch (err) {
+      showAlert(document.getElementById('alert'), err.message);
+      btn.disabled = false; btn.textContent = 'Login';
+    }
+  }
+
+  async function doRegister(e) {
+    e.preventDefault();
+    try {
+      await api('POST', '/auth/register', {
+        username: document.getElementById('reg-username').value,
+        password: document.getElementById('reg-password').value,
+      });
+      window.location.href = '/student';
+    } catch (err) {
+      showAlert(document.getElementById('alert'), err.message);
+    }
+  }
+</script>
+</body>
+</html>

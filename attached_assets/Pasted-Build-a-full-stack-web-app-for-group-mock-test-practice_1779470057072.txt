@@ -1,0 +1,50 @@
+Build a full-stack web app for group mock test practice with the following specs:
+
+TECH STACK: Use Node.js + Express backend, SQLite database, vanilla HTML/CSS/JS frontend. Clean, minimal UI.
+
+AUTH SYSTEM:
+- Simple login with username + password only. No email verification.
+- Two roles: ADMIN (single account, hardcoded username "atharva") and STUDENT.
+- Students self-register with just username + password.
+- Admin can delete student accounts.
+
+TEST UPLOAD (Admin only):
+- Admin uploads a PDF of a question paper.
+- System extracts text from PDF automatically.
+- Admin then maps questions manually if needed — assign each question: subject (Physics/Chemistry/Mathematics/Biology), correct answer (A/B/C/D), and 4 options.
+- Admin sets test name and makes it "available" — students can attempt anytime after that, no fixed schedule.
+- Each test follows IAT pattern: 60 questions, 15 per subject, +4 correct, -1 wrong, 0 unattempted.
+- 3-hour timer starts when student begins the test.
+
+EXAM INTERFACE:
+- Clean question display one at a time or all scrollable.
+- Option to flag questions for review.
+- Live timer visible always.
+- Auto-submit when timer hits zero.
+- Student can submit early.
+- Once submitted, cannot reattempt.
+
+RESULTS (shown immediately after submission):
+- Total score out of 240.
+- Subject-wise score (Physics/Chemistry/Mathematics/Biology) out of 60 each.
+- Correct/Wrong/Unattempted count per subject.
+- Time spent per question.
+- For each wrong/unattempted question: show correct answer + AI-generated detailed solution.
+- Chapter classification per question using OpenRouter API (model: google/gemma-3-27b-it:free) — send question text, get chapter name back.
+- Chapter-wise weak/strong analysis based on accuracy.
+
+LEADERBOARD:
+- Per test leaderboard showing all students' scores, rank, accuracy.
+- Visible to everyone after they've submitted.
+
+AI INTEGRATION:
+- OpenRouter API key entered by admin in settings.
+- Used only for: (1) classifying question chapter, (2) generating solution for wrong answers.
+- Use model: google/gemma-3-27b-it:free
+
+GENERAL:
+- Mobile responsive.
+- No external auth services, no email, no OAuth.
+- All data stored in SQLite.
+- Keep UI simple and fast.
+- Admin dashboard shows all tests, all student results.

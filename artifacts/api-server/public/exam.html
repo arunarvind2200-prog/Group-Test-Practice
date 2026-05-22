@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    body { background: var(--bg); }
+    .exam-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow);
+    }
+    .exam-title { font-weight: 700; font-size: 15px; }
+    .exam-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  </style>
+</head>
+<body>
+<div class="exam-header">
+  <div>
+    <div class="exam-title" id="test-name">Loading exam...</div>
+    <div class="exam-subtitle" id="exam-subtitle">Preparing questions</div>
+  </div>
+  <div class="flex gap-8">
+    <button onclick="toggleFlag()" id="flag-btn" class="btn btn-sm btn-secondary" title="Flag for review">🚩 Flag</button>
+    <button onclick="confirmSubmit()" class="btn btn-sm btn-success">Submit Test</button>
+  </div>
+</div>
+
+<div class="exam-layout" id="exam-layout" style="display:none">
+  <!-- LEFT: Question Panel -->
+  <div class="exam-question-panel">
+    <div class="flex-between" style="margin-bottom:4px">
+      <span class="question-number" id="q-number">Question 1 of 60</span>
+      <span id="q-subject-badge"></span>
+    </div>
+
+    <div class="question-text" id="q-text">Loading...</div>
+
+    <div class="options-list" id="q-options"></div>
+
+    <div class="exam-nav">
+      <button onclick="navigate(-1)" class="btn btn-secondary" id="btn-prev">← Previous</button>
+      <span class="text-muted text-sm" id="q-progress"></span>
+      <button onclick="navigate(1)" class="btn btn-primary" id="btn-next">Next →</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Sidebar -->
+  <div class="exam-sidebar">
+    <!-- Timer -->
+    <div class="exam-timer-card">
+      <div class="stat-label">Time Remaining</div>
+      <div class="timer-display" id="timer">03:00:00</div>
+      <div class="text-muted text-sm mt-8" id="timer-sub">3 hours total</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card" style="padding:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">
+        <div>
+          <div class="stat-value" style="font-size:20px;color:var(--success)" id="stat-answered">0</div>
+          <div class="text-sm text-muted">Answered</div>
+        </div>
+        <div>
+          <div class="stat-value" style="font-size:20px;color:var(--warning)" id="stat-flagged">0</div>
+          <div class="text-sm text-muted">Flagged</div>
+        </div>
+        <div>
+          <div class="stat-value" style="font-size:20px;color:var(--text-muted)" id="stat-left">60</div>
+          <div class="text-sm text-muted">Left</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subject Tabs -->
+    <div class="card" style="padding:12px">
+      <div class="palette-title">Navigate by Question</div>
+      <div style="display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap">
+        <button onclick="filterSubject(null)" id="filter-All" class="btn btn-sm btn-primary" style="font-size:11px;padding:3px 8px">All</button>
+        <button onclick="filterSubject('Physics')" id="filter-Physics" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 8px">Phy</button>
+        <button onclick="filterSubject('Chemistry')" id="filter-Chemistry" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 8px">Chem</button>
+        <button onclick="filterSubject('Mathematics')" id="filter-Mathematics" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 8px">Math</button>
+        <button onclick="filterSubject('Biology')" id="filter-Biology" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 8px">Bio</button>
+      </div>
+      <div class="palette-grid" id="palette"></div>
+      <div class="palette-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--success-light);border-color:#86efac"></div> Answered</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--warning-light);border-color:#fcd34d"></div> Flagged</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--surface2);border-color:var(--border)"></div> Not visited</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="loading-state" style="text-align:center;padding:80px;color:var(--text-muted)">
+  <span class="spinner"></span><br><br>Loading exam...
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+const EXAM_DURATION = 3 * 60 * 60; // 3 hours in seconds
+
+let attemptId, questions = [], answers = {}, currentIdx = 0;
+let timerSeconds = EXAM_DURATION, timerInterval, saveInterval;
+let startTime, questionStartTime;
+let filterSubj = null;
+let filteredIndices = [];
+
+(async () => {
+  const me = await requireAuth();
+  if (!me) return;
+
+  attemptId = getParam('attemptId');
+  if (!attemptId) { window.location.href = '/student'; return; }
+
+  try {
+    const data = await api('GET', `/student/attempts/${attemptId}`);
+
+    if (data.attempt.status === 'submitted') {
+      window.location.href = `/results?attemptId=${attemptId}`;
+      return;
+    }
+
+    questions = data.questions;
+    document.getElementById('test-name').textContent = data.test.name;
+    document.getElementById('exam-subtitle').textContent = `${questions.length} Questions · IAT Pattern`;
+
+    // Restore answers
+    for (const a of data.answers) {
+      answers[a.question_id] = {
+        selected: a.selected_answer,
+        time_spent: a.time_spent || 0,
+        flagged: !!a.flagged,
+      };
+    }
+
+    // Calculate elapsed time from attempt start
+    const elapsed = Math.floor((Date.now() - new Date(data.attempt.started_at).getTime()) / 1000);
+    timerSeconds = Math.max(0, EXAM_DURATION - elapsed);
+
+    if (timerSeconds <= 0) {
+      await submitExam(true);
+      return;
+    }
+
+    startTime = Date.now();
+    questionStartTime = Date.now();
+
+    document.getElementById('loading-state').style.display = 'none';
+    document.getElementById('exam-layout').style.display = '';
+
+    filterSubject(null);
+    renderPalette();
+    showQuestion(0);
+    startTimer();
+    startAutoSave();
+
+  } catch (err) {
+    document.getElementById('loading-state').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+  }
+})();
+
+function getQuestionIndices() {
+  if (!filterSubj) return questions.map((_, i) => i);
+  return questions.reduce((acc, q, i) => { if (q.subject === filterSubj) acc.push(i); return acc; }, []);
+}
+
+function filterSubject(subj) {
+  filterSubj = subj;
+  ['All', 'Physics', 'Chemistry', 'Mathematics', 'Biology'].forEach(s => {
+    const btn = document.getElementById(`filter-${s}`);
+    if (btn) btn.className = `btn btn-sm ${(subj === null && s === 'All') || subj === s ? 'btn-primary' : 'btn-secondary'}`;
+    if (btn) btn.style.cssText = 'font-size:11px;padding:3px 8px';
+  });
+  filteredIndices = getQuestionIndices();
+  renderPalette();
+  const firstInFilter = filteredIndices.includes(currentIdx) ? currentIdx : (filteredIndices[0] ?? 0);
+  showQuestion(firstInFilter);
+}
+
+function showQuestion(idx) {
+  if (idx < 0 || idx >= questions.length) return;
+
+  // Save time spent on previous question
+  if (questions[currentIdx]) {
+    const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+    const prev = questions[currentIdx];
+    if (!answers[prev.id]) answers[prev.id] = { selected: null, time_spent: 0, flagged: false };
+    answers[prev.id].time_spent = (answers[prev.id].time_spent || 0) + elapsed;
+  }
+
+  currentIdx = idx;
+  questionStartTime = Date.now();
+  const q = questions[idx];
+  const ans = answers[q.id] || { selected: null, time_spent: 0, flagged: false };
+
+  document.getElementById('q-number').textContent = `Question ${idx + 1} of ${questions.length}`;
+  document.getElementById('q-subject-badge').innerHTML = subjectBadge(q.subject);
+  document.getElementById('q-text').textContent = q.text;
+  document.getElementById('flag-btn').style.background = ans.flagged ? 'var(--warning-light)' : '';
+  document.getElementById('flag-btn').style.color = ans.flagged ? 'var(--warning)' : '';
+
+  const opts = ['A', 'B', 'C', 'D'];
+  const optTexts = [q.option_a, q.option_b, q.option_c, q.option_d];
+  document.getElementById('q-options').innerHTML = opts.map((key, i) => `
+    <label class="option-label ${ans.selected === key ? 'selected' : ''}" onclick="selectAnswer('${key}')">
+      <input type="radio" name="opt" value="${key}" ${ans.selected === key ? 'checked' : ''} />
+      <span class="option-key">${key}</span>
+      <span class="option-text">${escapeHtml(optTexts[i] || '')}</span>
+    </label>
+  `).join('');
+
+  // Nav in current filter
+  const fi = filteredIndices.indexOf(idx);
+  document.getElementById('btn-prev').disabled = fi <= 0;
+  document.getElementById('btn-next').disabled = fi >= filteredIndices.length - 1;
+  document.getElementById('q-progress').textContent =
+    filteredIndices.length < questions.length
+      ? `${fi + 1} of ${filteredIndices.length} (filtered)`
+      : `${fi + 1} of ${questions.length}`;
+
+  updateStats();
+  renderPalette();
+}
+
+function selectAnswer(key) {
+  const q = questions[currentIdx];
+  if (!answers[q.id]) answers[q.id] = { selected: null, time_spent: 0, flagged: false };
+  answers[q.id].selected = key;
+
+  document.querySelectorAll('.option-label').forEach(l => l.classList.remove('selected'));
+  document.querySelectorAll('.option-key').forEach(k => k.style.cssText = '');
+  const labels = document.querySelectorAll('.option-label');
+  const opts = ['A', 'B', 'C', 'D'];
+  opts.forEach((o, i) => {
+    if (o === key) labels[i].classList.add('selected');
+  });
+
+  renderPalette();
+  updateStats();
+}
+
+function toggleFlag() {
+  const q = questions[currentIdx];
+  if (!answers[q.id]) answers[q.id] = { selected: null, time_spent: 0, flagged: false };
+  answers[q.id].flagged = !answers[q.id].flagged;
+  const flagged = answers[q.id].flagged;
+  const btn = document.getElementById('flag-btn');
+  btn.style.background = flagged ? 'var(--warning-light)' : '';
+  btn.style.color = flagged ? 'var(--warning)' : '';
+  renderPalette();
+  updateStats();
+}
+
+function navigate(dir) {
+  const fi = filteredIndices.indexOf(currentIdx);
+  const newFi = fi + dir;
+  if (newFi >= 0 && newFi < filteredIndices.length) {
+    showQuestion(filteredIndices[newFi]);
+  }
+}
+
+function renderPalette() {
+  const palette = document.getElementById('palette');
+  palette.innerHTML = questions.map((q, i) => {
+    const ans = answers[q.id] || {};
+    const cls = [
+      'palette-btn',
+      i === currentIdx ? 'current' : '',
+      ans.selected ? 'answered' : '',
+      ans.flagged ? 'flagged' : '',
+      filteredIndices.length < questions.length && !filteredIndices.includes(i) ? 'hidden' : '',
+    ].filter(Boolean).join(' ');
+    return `<button class="${cls}" onclick="showQuestion(${i})" title="Q${i+1} - ${q.subject || ''}">${i + 1}</button>`;
+  }).join('');
+}
+
+function updateStats() {
+  const answered = Object.values(answers).filter(a => a.selected).length;
+  const flagged = Object.values(answers).filter(a => a.flagged).length;
+  const left = questions.length - answered;
+  document.getElementById('stat-answered').textContent = answered;
+  document.getElementById('stat-flagged').textContent = flagged;
+  document.getElementById('stat-left').textContent = left;
+}
+
+function startTimer() {
+  const timerEl = document.getElementById('timer');
+  timerInterval = setInterval(() => {
+    timerSeconds--;
+    timerEl.textContent = formatTime(timerSeconds);
+    if (timerSeconds <= 300) timerEl.className = 'timer-display danger';
+    else if (timerSeconds <= 1800) timerEl.className = 'timer-display warning';
+    if (timerSeconds <= 0) {
+      clearInterval(timerInterval);
+      clearInterval(saveInterval);
+      submitExam(true);
+    }
+  }, 1000);
+}
+
+function startAutoSave() {
+  saveInterval = setInterval(() => saveProgress(), 15000);
+}
+
+async function saveProgress() {
+  const currentQ = questions[currentIdx];
+  if (!currentQ) return;
+  const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+  if (!answers[currentQ.id]) answers[currentQ.id] = { selected: null, time_spent: 0, flagged: false };
+  answers[currentQ.id].time_spent = (answers[currentQ.id].time_spent || 0) + elapsed;
+  questionStartTime = Date.now();
+
+  try {
+    await api('PUT', `/student/attempts/${attemptId}/answer`, {
+      question_id: currentQ.id,
+      selected_answer: answers[currentQ.id].selected,
+      time_spent: answers[currentQ.id].time_spent,
+      flagged: answers[currentQ.id].flagged,
+    });
+  } catch {}
+}
+
+async function confirmSubmit() {
+  const answered = Object.values(answers).filter(a => a.selected).length;
+  const unattempted = questions.length - answered;
+  const msg = unattempted > 0
+    ? `You have ${unattempted} unattempted question(s). Submit anyway?`
+    : `Submit the exam? You cannot reattempt.`;
+  if (!confirm(msg)) return;
+  await submitExam(false);
+}
+
+async function submitExam(autoSubmit) {
+  clearInterval(timerInterval);
+  clearInterval(saveInterval);
+
+  if (autoSubmit) alert('Time is up! Your exam is being submitted automatically.');
+
+  // Update current question time
+  const currentQ = questions[currentIdx];
+  if (currentQ) {
+    const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+    if (!answers[currentQ.id]) answers[currentQ.id] = { selected: null, time_spent: 0, flagged: false };
+    answers[currentQ.id].time_spent = (answers[currentQ.id].time_spent || 0) + elapsed;
+  }
+
+  const finalAnswers = questions.map(q => ({
+    question_id: q.id,
+    selected_answer: answers[q.id]?.selected || null,
+    time_spent: answers[q.id]?.time_spent || 0,
+    flagged: answers[q.id]?.flagged ? 1 : 0,
+  }));
+
+  try {
+    await api('POST', `/student/attempts/${attemptId}/submit`, { answers: finalAnswers });
+    window.location.href = `/results?attemptId=${attemptId}`;
+  } catch (err) {
+    alert('Submit failed: ' + err.message + '. Please try again.');
+  }
+}
+
+window.addEventListener('beforeunload', () => saveProgress());
+</script>
+</body>
+</html>
