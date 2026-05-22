@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container">
+  <h1 class="page-title">Available Tests</h1>
+  <p class="page-subtitle">Select a test to begin. Once started, you have 3 hours.</p>
+
+  <div id="alert" class="alert hidden"></div>
+  <div id="tests-grid" class="mt-16">
+    <div style="text-align:center;padding:48px;color:var(--text-muted)"><span class="spinner"></span> Loading tests...</div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+let me;
+
+(async () => {
+  me = await requireAuth();
+  if (!me) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(me, '/student');
+  await loadTests();
+})();
+
+async function loadTests() {
+  try {
+    const tests = await api('GET', '/student/tests');
+    const grid = document.getElementById('tests-grid');
+
+    if (!tests.length) {
+      grid.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-title">No tests available</div><p>Check back later when your admin publishes a test.</p></div>`;
+      return;
+    }
+
+    grid.innerHTML = tests.map(t => {
+      const submitted = !!t.submitted_attempt_id;
+      const inProgress = !!t.active_attempt_id;
+      return `
+        <div class="card mb-16">
+          <div class="flex-between">
+            <div>
+              <h2 style="font-size:18px;font-weight:700;margin-bottom:6px">${escapeHtml(t.name)}</h2>
+              <div class="flex gap-8 mt-8">
+                <span class="badge badge-blue">${t.question_count} Questions</span>
+                ${submitted ? '<span class="badge badge-green">Submitted</span>' : ''}
+                ${inProgress ? '<span class="badge badge-yellow">In Progress</span>' : ''}
+              </div>
+              <p class="text-muted text-sm mt-8">IAT Pattern &nbsp;·&nbsp; +4 correct / −1 wrong &nbsp;·&nbsp; 3 hour timer</p>
+            </div>
+            <div class="flex gap-8" style="flex-shrink:0">
+              ${submitted
+                ? `<a href="/results?attemptId=${t.submitted_attempt_id}" class="btn btn-secondary">View Results</a>
+                   <a href="/leaderboard?testId=${t.id}" class="btn btn-secondary">Leaderboard</a>`
+                : `<button onclick="startTest(${t.id})" class="btn btn-primary btn-lg">${inProgress ? 'Resume Test' : 'Start Test'}</button>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  }
+}
+
+async function startTest(testId) {
+  try {
+    const res = await api('POST', `/student/tests/${testId}/start`);
+    window.location.href = `/exam?attemptId=${res.attempt_id}`;
+  } catch (err) {
+    if (err.data?.attempt_id) {
+      window.location.href = `/results?attemptId=${err.data.attempt_id}`;
+    } else {
+      showAlert(document.getElementById('alert'), err.message);
+    }
+  }
+}
+</script>
+</body>
+</html>

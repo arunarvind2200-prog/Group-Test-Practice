@@ -2,12 +2,8 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
-import path from "path";
-import { fileURLToPath } from "url";
 import router from "./routes/index.js";
 import { logger } from "./lib/logger.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app: Express = express();
 
@@ -42,26 +38,6 @@ app.use(
   })
 );
 
-app.use(express.static(path.join(__dirname, "../public")));
-
 app.use("/api", router);
-
-const htmlPages = [
-  "/",
-  "/admin",
-  "/admin-upload",
-  "/admin-settings",
-  "/student",
-  "/exam",
-  "/results",
-  "/leaderboard",
-];
-
-for (const pg of htmlPages) {
-  app.get(pg, (_req, res) => {
-    const file = pg === "/" ? "index" : pg.slice(1);
-    res.sendFile(path.join(__dirname, `../public/${file}.html`));
-  });
-}
 
 export default app;

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Results — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container">
+  <div id="loading-state" style="text-align:center;padding:80px;color:var(--text-muted)">
+    <span class="spinner"></span><br><br>Loading results...
+  </div>
+  <div id="results-content" class="hidden">
+    <div class="flex-between mb-24">
+      <div>
+        <h1 class="page-title" id="test-name">Results</h1>
+        <p class="page-subtitle" id="submitted-at">Submitted</p>
+      </div>
+      <div class="flex gap-8">
+        <a href="/leaderboard" id="lb-link" class="btn btn-secondary">Leaderboard</a>
+        <a href="/student" id="back-link" class="btn btn-secondary">← Back</a>
+      </div>
+    </div>
+
+    <div class="grid-4 mb-24" id="score-cards"></div>
+
+    <div class="card mb-24">
+      <div class="card-header"><span class="card-title">Subject-wise Breakdown</span></div>
+      <div id="subject-breakdown"></div>
+    </div>
+
+    <div class="card mb-24" id="chapter-card" style="display:none">
+      <div class="card-header"><span class="card-title">Chapter-wise Analysis</span></div>
+      <div id="chapter-analysis"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Question Review</span>
+        <div class="flex gap-8">
+          <button onclick="filterReview('all')" id="rf-all" class="btn btn-sm btn-primary">All</button>
+          <button onclick="filterReview('wrong')" id="rf-wrong" class="btn btn-sm btn-secondary">Wrong</button>
+          <button onclick="filterReview('unattempted')" id="rf-unattempted" class="btn btn-sm btn-secondary">Unattempted</button>
+        </div>
+      </div>
+      <div id="ai-status" class="alert alert-info hidden"></div>
+      <div id="questions-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+let allQuestions = [], results, currentFilter = 'all', testId;
+
+(async () => {
+  const me = await requireAuth();
+  if (!me) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(me, '');
+  if (me.role === 'admin') document.getElementById('back-link').href = '/admin';
+
+  const attemptId = getParam('attemptId');
+  if (!attemptId) { window.location.href = '/student'; return; }
+
+  try {
+    results = await api('GET', `/results/attempts/${attemptId}/results`);
+    allQuestions = results.questions;
+    testId = results.attempt.test_id;
+
+    document.getElementById('test-name').textContent = results.test?.name || 'Test Results';
+    document.getElementById('submitted-at').textContent = 'Submitted ' + formatDate(results.attempt.submitted_at);
+    document.getElementById('lb-link').href = `/leaderboard?testId=${testId}`;
+
+    renderScoreCards();
+    renderSubjectBreakdown();
+    renderQuestions();
+
+    document.getElementById('loading-state').style.display = 'none';
+    document.getElementById('results-content').classList.remove('hidden');
+
+    const needsAI = allQuestions.filter(q => q.status !== 'correct' && !q.ai_solution).map(q => q.id);
+    if (needsAI.length > 0) enrichWithAI(attemptId, needsAI);
+
+  } catch (err) {
+    document.getElementById('loading-state').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+  }
+})();
+
+function renderScoreCards() {
+  const r = results;
+  const correct = allQuestions.filter(q => q.status === 'correct').length;
+  const wrong = allQuestions.filter(q => q.status === 'wrong').length;
+  const unattempted = allQuestions.filter(q => q.status === 'unattempted').length;
+  const pct = Math.round((r.total_score / r.max_score) * 100);
+
+  document.getElementById('score-cards').innerHTML = `
+    <div class="stat-card" style="border-left:4px solid var(--primary)">
+      <div class="stat-label">Total Score</div>
+      <div class="stat-value" style="color:var(--primary)">${r.total_score}</div>
+      <div class="stat-sub">out of ${r.max_score} (${pct}%)</div>
+    </div>
+    <div class="stat-card" style="border-left:4px solid var(--success)">
+      <div class="stat-label">Correct</div>
+      <div class="stat-value" style="color:var(--success)">${correct}</div>
+      <div class="stat-sub">+${correct * 4} marks</div>
+    </div>
+    <div class="stat-card" style="border-left:4px solid var(--danger)">
+      <div class="stat-label">Wrong</div>
+      <div class="stat-value" style="color:var(--danger)">${wrong}</div>
+      <div class="stat-sub">−${wrong} marks</div>
+    </div>
+    <div class="stat-card" style="border-left:4px solid var(--text-muted)">
+      <div class="stat-label">Unattempted</div>
+      <div class="stat-value" style="color:var(--text-muted)">${unattempted}</div>
+      <div class="stat-sub">0 marks</div>
+    </div>
+  `;
+}
+
+function renderSubjectBreakdown() {
+  const stats = results.subject_stats;
+  const subjects = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
+  const maxPerSubject = 60;
+
+  document.getElementById('subject-breakdown').innerHTML = subjects.map(s => {
+    const st = stats[s] || { correct: 0, wrong: 0, unattempted: 0, score: 0 };
+    const total = st.correct + st.wrong + st.unattempted;
+    const pct = total > 0 ? Math.round((st.correct / total) * 100) : 0;
+    return `
+      <div class="subject-bar-wrap">
+        <div class="subject-bar-label">
+          <span><strong>${s}</strong> &nbsp; Score: <strong style="color:${st.score >= 0 ? 'var(--success)' : 'var(--danger)'}">${st.score}</strong>/60</span>
+          <span class="text-muted text-sm">✓${st.correct} ✗${st.wrong} ○${st.unattempted} &nbsp;·&nbsp; ${pct}% accuracy</span>
+        </div>
+        <div class="subject-bar-track">
+          <div class="subject-bar-fill" style="width:${pct}%;background:${pct >= 70 ? 'var(--success)' : pct >= 40 ? 'var(--warning)' : 'var(--danger)'}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderChapterAnalysis(chapterData) {
+  let html = '';
+  for (const subj of ['Physics', 'Chemistry', 'Mathematics', 'Biology']) {
+    const chapters = chapterData[subj];
+    if (!chapters || !Object.keys(chapters).length) continue;
+    html += `<div style="margin-bottom:20px"><h3 style="font-size:14px;font-weight:600;margin-bottom:10px">${subj}</h3><div style="display:flex;flex-wrap:wrap;gap:8px">`;
+    for (const [ch, stats] of Object.entries(chapters)) {
+      const pct = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+      const color = pct >= 70 ? 'var(--success)' : pct >= 40 ? 'var(--warning)' : 'var(--danger)';
+      html += `<div style="border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-size:12px;border-left:3px solid ${color}"><strong>${escapeHtml(ch)}</strong><br><span style="color:var(--text-muted)">${stats.correct}/${stats.total} correct (${pct}%)</span></div>`;
+    }
+    html += '</div></div>';
+  }
+  if (html) {
+    document.getElementById('chapter-analysis').innerHTML = html;
+    document.getElementById('chapter-card').style.display = '';
+  }
+}
+
+function filterReview(filter) {
+  currentFilter = filter;
+  ['all', 'wrong', 'unattempted'].forEach(f => {
+    document.getElementById(`rf-${f}`).className = `btn btn-sm ${f === filter ? 'btn-primary' : 'btn-secondary'}`;
+  });
+  renderQuestions();
+}
+
+function renderQuestions() {
+  const qs = allQuestions.filter(q => currentFilter === 'all' || q.status === currentFilter);
+
+  if (!qs.length) {
+    document.getElementById('questions-list').innerHTML = '<div class="empty"><div class="empty-icon">✓</div><div class="empty-title">No questions in this category</div></div>';
+    return;
+  }
+
+  document.getElementById('questions-list').innerHTML = qs.map(q => {
+    const statusColors = { correct: 'correct-bg', wrong: 'wrong-bg', unattempted: 'unattempted-bg' };
+    const statusLabels = { correct: '✓ Correct', wrong: '✗ Wrong', unattempted: '○ Unattempted' };
+    const opts = ['A', 'B', 'C', 'D'];
+    const optTexts = [q.option_a, q.option_b, q.option_c, q.option_d];
+
+    const optionsHtml = opts.map((key, i) => {
+      let cls = 'qr-option';
+      if (key === q.correct_answer) cls += ' correct';
+      else if (key === q.selected_answer && q.status === 'wrong') cls += ' wrong';
+      return `<div class="${cls}"><strong>${key}.</strong> ${escapeHtml(optTexts[i] || '')}</div>`;
+    }).join('');
+
+    const timeStr = q.time_spent > 0 ? `${q.time_spent}s` : '—';
+    const aiSection = q.status !== 'correct' ? `
+      <div id="ai-${q.id}">
+        ${q.ai_solution
+          ? `<div class="ai-solution"><strong>AI Solution:</strong><br>${escapeHtml(q.ai_solution)}</div>`
+          : `<div class="ai-loading" id="ai-loading-${q.id}">⏳ Loading AI solution...</div>`}
+      </div>` : '';
+
+    return `
+      <div class="question-review-item">
+        <div class="qr-header ${statusColors[q.status]}" onclick="toggleQuestion(${q.id})">
+          <span style="font-weight:700;min-width:36px;color:var(--text-muted)">Q${q.number}</span>
+          <span style="flex:1;font-size:13px">${escapeHtml(q.text.substring(0, 100))}${q.text.length > 100 ? '...' : ''}</span>
+          <div class="flex gap-8 flex-shrink-0">
+            ${subjectBadge(q.subject)}
+            ${q.chapter ? `<span class="badge badge-gray" style="font-size:11px">${escapeHtml(q.chapter)}</span>` : ''}
+            <span class="badge ${q.status === 'correct' ? 'badge-green' : q.status === 'wrong' ? 'badge-red' : 'badge-gray'}">${statusLabels[q.status]}</span>
+            <span class="text-muted text-sm">${timeStr}</span>
+          </div>
+        </div>
+        <div class="qr-body" id="qr-body-${q.id}">
+          <p style="white-space:pre-wrap;font-size:14px;margin-bottom:16px">${escapeHtml(q.text)}</p>
+          <div class="qr-options">${optionsHtml}</div>
+          <p class="text-sm text-muted mt-8">
+            Your answer: <strong>${q.selected_answer || '—'}</strong> &nbsp;·&nbsp;
+            Correct: <strong style="color:var(--success)">${q.correct_answer}</strong> &nbsp;·&nbsp;
+            Time: ${timeStr} &nbsp;·&nbsp;
+            Points: <strong style="color:${q.points >= 0 ? 'var(--success)' : 'var(--danger)'}">${q.points > 0 ? '+' : ''}${q.points}</strong>
+          </p>
+          ${aiSection}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleQuestion(id) {
+  document.getElementById(`qr-body-${id}`).classList.toggle('open');
+}
+
+async function enrichWithAI(attemptId, questionIds) {
+  const statusEl = document.getElementById('ai-status');
+  statusEl.textContent = `Loading AI solutions for ${questionIds.length} questions...`;
+  statusEl.classList.remove('hidden');
+
+  const BATCH = 5;
+  const chapterData = {};
+
+  for (let i = 0; i < questionIds.length; i += BATCH) {
+    const batch = questionIds.slice(i, i + BATCH);
+    try {
+      const enriched = await api('POST', `/results/attempts/${attemptId}/ai-enrich`, { question_ids: batch });
+      for (const [qidStr, data] of Object.entries(enriched)) {
+        const qid = parseInt(qidStr);
+        const q = allQuestions.find(q => q.id === qid);
+        if (!q) continue;
+        q.ai_solution = data.solution;
+        q.chapter = data.chapter;
+
+        if (q.subject && data.chapter) {
+          if (!chapterData[q.subject]) chapterData[q.subject] = {};
+          if (!chapterData[q.subject][data.chapter]) chapterData[q.subject][data.chapter] = { correct: 0, total: 0 };
+          chapterData[q.subject][data.chapter].total++;
+          if (q.status === 'correct') chapterData[q.subject][data.chapter].correct++;
+        }
+
+        const aiEl = document.getElementById(`ai-${qid}`);
+        if (aiEl && data.solution) {
+          aiEl.innerHTML = `<div class="ai-solution"><strong>AI Solution:</strong><br>${escapeHtml(data.solution)}</div>`;
+        }
+      }
+    } catch {}
+  }
+
+  renderChapterAnalysis(chapterData);
+  statusEl.classList.add('hidden');
+}
+</script>
+</body>
+</html>

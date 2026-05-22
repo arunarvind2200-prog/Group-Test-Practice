@@ -228,6 +228,15 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
 
+  artifacts/mocktest-web:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.2
+      vite:
+        specifier: 'catalog:'
+        version: 7.3.3(@types/node@25.6.2)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.21.0)(yaml@2.8.4)
+
   artifacts/mockup-sandbox:
     devDependencies:
       '@hookform/resolvers':

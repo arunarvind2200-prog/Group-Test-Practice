@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configure Test — MockTest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .pdf-text-box { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-size: 12px; font-family: monospace; line-height: 1.6; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); margin-top: 8px; }
+    .q-row input, .q-row textarea, .q-row select { border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; font-size: 12px; font-family: inherit; background: var(--surface); color: var(--text); width: 100%; }
+    .q-row input:focus, .q-row textarea:focus, .q-row select:focus { outline: none; border-color: var(--primary); }
+    .q-row { display: grid; grid-template-columns: 36px 1fr 1fr 1fr 1fr 1fr 70px 120px; gap: 6px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .q-row.header { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 0; }
+    .q-row textarea { resize: none; height: 56px; }
+    .step { display: none; }
+    .step.active { display: block; }
+    .step-nav { display: flex; gap: 8px; margin-bottom: 24px; }
+    .step-pill { padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--border); color: var(--text-muted); }
+    .step-pill.active { background: var(--primary); color: #fff; }
+    .step-pill.done { background: var(--success-light); color: var(--success); }
+  </style>
+</head>
+<body>
+<div id="header-mount"></div>
+<div class="container">
+  <div class="flex-between mb-24">
+    <div>
+      <h1 class="page-title" id="page-title">Create Test</h1>
+      <p class="page-subtitle">Configure questions, subjects and answers</p>
+    </div>
+    <a href="/admin" class="btn btn-secondary">← Back to Dashboard</a>
+  </div>
+
+  <div id="alert" class="alert hidden"></div>
+
+  <div class="step-nav" id="step-nav">
+    <div class="step-pill active" id="pill-1">1. Test Details</div>
+    <div class="step-pill" id="pill-2">2. Upload PDF</div>
+    <div class="step-pill" id="pill-3">3. Questions</div>
+  </div>
+
+  <div class="step active" id="step-1">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px">Test Details</div>
+      <div class="form-group">
+        <label class="form-label">Test Name</label>
+        <input class="form-input" id="test-name" type="text" placeholder="e.g. IAT Physics Mock 1" />
+      </div>
+      <button onclick="createOrLoadTest()" class="btn btn-primary" id="create-btn">Create Test & Continue →</button>
+    </div>
+  </div>
+
+  <div class="step" id="step-2">
+    <div class="card mb-16">
+      <div class="card-title" style="margin-bottom:16px">Upload Question Paper PDF</div>
+      <p class="text-muted text-sm mb-16">Upload the PDF to extract text. You can then use it as a reference while filling in questions below.</p>
+      <div class="form-group">
+        <input type="file" id="pdf-file" accept=".pdf" class="form-input" style="padding:6px" />
+      </div>
+      <button onclick="uploadPDF()" class="btn btn-primary" id="upload-btn">Extract Text from PDF</button>
+      <span class="text-muted text-sm" id="upload-status" style="margin-left:12px"></span>
+    </div>
+
+    <div id="pdf-preview-section" class="card mb-16" style="display:none">
+      <div class="card-title" style="margin-bottom:8px">Extracted Text (use as reference)</div>
+      <div class="pdf-text-box" id="pdf-text-box"></div>
+    </div>
+
+    <div class="flex gap-8">
+      <button onclick="goToStep(3)" class="btn btn-primary">Continue to Questions →</button>
+      <button onclick="goToStep(1)" class="btn btn-secondary">← Back</button>
+    </div>
+  </div>
+
+  <div class="step" id="step-3">
+    <div class="card mb-16">
+      <div class="flex-between mb-16">
+        <div class="card-title">Questions</div>
+        <div class="flex gap-8">
+          <select id="bulk-subject" class="form-select" style="width:auto;font-size:13px">
+            <option value="">-- Fill subject for all empty --</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Mathematics">Mathematics</option>
+            <option value="Biology">Biology</option>
+          </select>
+          <button onclick="bulkFillSubject()" class="btn btn-sm btn-secondary">Apply</button>
+          <button onclick="addQuestion()" class="btn btn-sm btn-secondary">+ Add Row</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto">
+        <div class="q-row header">
+          <div>#</div>
+          <div>Question Text</div>
+          <div>Option A</div>
+          <div>Option B</div>
+          <div>Option C</div>
+          <div>Option D</div>
+          <div>Answer</div>
+          <div>Subject</div>
+        </div>
+        <div id="q-rows"></div>
+      </div>
+
+      <div class="flex gap-8 mt-16">
+        <button onclick="saveQuestions(false)" class="btn btn-primary" id="save-btn">Save Questions</button>
+        <button onclick="saveQuestions(true)" class="btn btn-success" id="publish-btn">Save & Publish Test</button>
+        <button onclick="goToStep(2)" class="btn btn-secondary">← Back</button>
+      </div>
+      <p class="text-muted text-sm mt-8">IAT pattern: 60 questions (15 each: Physics, Chemistry, Mathematics, Biology). +4 correct, −1 wrong.</p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+let testId = null, questions = [];
+const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
+const ANSWERS = ['A', 'B', 'C', 'D'];
+
+(async () => {
+  const me = await requireAuth('admin');
+  if (!me) return;
+  document.getElementById('header-mount').innerHTML = renderHeader(me, '/admin');
+
+  const tid = getParam('testId');
+  if (tid) {
+    testId = tid;
+    document.getElementById('page-title').textContent = 'Edit Test';
+    try {
+      const data = await api('GET', `/admin/tests/${tid}`);
+      document.getElementById('test-name').value = data.name;
+      questions = data.questions || [];
+      goToStep(3);
+    } catch (err) {
+      showAlert(document.getElementById('alert'), 'Failed to load test: ' + err.message);
+    }
+  }
+})();
+
+function goToStep(n) {
+  [1, 2, 3].forEach(i => {
+    document.getElementById(`step-${i}`).classList.toggle('active', i === n);
+    const pill = document.getElementById(`pill-${i}`);
+    pill.classList.toggle('active', i === n);
+    pill.classList.toggle('done', i < n);
+  });
+  if (n === 3) renderQRows();
+}
+
+async function createOrLoadTest() {
+  const name = document.getElementById('test-name').value.trim();
+  if (!name) return showAlert(document.getElementById('alert'), 'Enter a test name');
+
+  const btn = document.getElementById('create-btn');
+  btn.disabled = true; btn.textContent = 'Creating...';
+
+  try {
+    if (!testId) {
+      const t = await api('POST', '/admin/tests', { name });
+      testId = t.id;
+      document.getElementById('page-title').textContent = 'Edit Test';
+      window.history.replaceState({}, '', `/admin-upload?testId=${testId}`);
+    }
+    goToStep(2);
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create Test & Continue →';
+  }
+}
+
+async function uploadPDF() {
+  const file = document.getElementById('pdf-file').files[0];
+  if (!file) return showAlert(document.getElementById('alert'), 'Select a PDF file');
+
+  const btn = document.getElementById('upload-btn');
+  const status = document.getElementById('upload-status');
+  btn.disabled = true; btn.textContent = 'Extracting...';
+  status.textContent = '';
+
+  const fd = new FormData();
+  fd.append('pdf', file);
+
+  try {
+    const result = await api('POST', `/admin/tests/${testId}/pdf`, fd);
+    const text = result.text || '';
+    document.getElementById('pdf-text-box').textContent = text;
+    document.getElementById('pdf-preview-section').style.display = '';
+    status.textContent = `Extracted ${text.length.toLocaleString()} characters`;
+    showAlert(document.getElementById('alert'), 'PDF text extracted! Use it as reference while filling questions.', 'success');
+  } catch (err) {
+    showAlert(document.getElementById('alert'), 'PDF extraction failed: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Extract Text from PDF';
+  }
+}
+
+function renderQRows() {
+  const count = Math.max(60, questions.length);
+  const rows = [];
+  for (let i = 0; i < count; i++) {
+    const q = questions[i] || {};
+    rows.push(makeRow(i + 1, q));
+  }
+  document.getElementById('q-rows').innerHTML = rows.join('');
+}
+
+function makeRow(num, q) {
+  const subjectOpts = SUBJECTS.map(s =>
+    `<option value="${s}" ${q.subject === s ? 'selected' : ''}>${s}</option>`
+  ).join('');
+  const ansOpts = ['', ...ANSWERS].map(a =>
+    `<option value="${a}" ${q.correct_answer === a ? 'selected' : ''}>${a || '—'}</option>`
+  ).join('');
+
+  return `
+    <div class="q-row" data-num="${num}">
+      <div style="padding-top:4px;font-weight:600;font-size:12px;color:var(--text-muted)">${num}</div>
+      <div><textarea placeholder="Question text..." data-field="text">${escapeHtml(q.text || '')}</textarea></div>
+      <div><input type="text" placeholder="Option A" data-field="option_a" value="${escapeHtml(q.option_a || '')}" /></div>
+      <div><input type="text" placeholder="Option B" data-field="option_b" value="${escapeHtml(q.option_b || '')}" /></div>
+      <div><input type="text" placeholder="Option C" data-field="option_c" value="${escapeHtml(q.option_c || '')}" /></div>
+      <div><input type="text" placeholder="Option D" data-field="option_d" value="${escapeHtml(q.option_d || '')}" /></div>
+      <div><select data-field="correct_answer">${ansOpts}</select></div>
+      <div>
+        <select data-field="subject">
+          <option value="">— Select —</option>
+          ${subjectOpts}
+        </select>
+      </div>
+    </div>
+  `;
+}
+
+function addQuestion() {
+  const rows = document.getElementById('q-rows');
+  const num = rows.children.length + 1;
+  rows.insertAdjacentHTML('beforeend', makeRow(num, {}));
+}
+
+function bulkFillSubject() {
+  const subj = document.getElementById('bulk-subject').value;
+  if (!subj) return;
+  document.querySelectorAll('#q-rows .q-row [data-field="subject"]').forEach(sel => {
+    if (!sel.value) sel.value = subj;
+  });
+}
+
+function collectQuestions() {
+  const rows = document.querySelectorAll('#q-rows .q-row');
+  const qs = [];
+  rows.forEach((row, i) => {
+    const text = row.querySelector('[data-field="text"]').value.trim();
+    if (!text) return;
+    qs.push({
+      number: i + 1,
+      text,
+      option_a: row.querySelector('[data-field="option_a"]').value.trim(),
+      option_b: row.querySelector('[data-field="option_b"]').value.trim(),
+      option_c: row.querySelector('[data-field="option_c"]').value.trim(),
+      option_d: row.querySelector('[data-field="option_d"]').value.trim(),
+      correct_answer: row.querySelector('[data-field="correct_answer"]').value || null,
+      subject: row.querySelector('[data-field="subject"]').value || null,
+    });
+  });
+  return qs;
+}
+
+async function saveQuestions(andPublish) {
+  const qs = collectQuestions();
+  if (!qs.length) return showAlert(document.getElementById('alert'), 'Add at least one question');
+
+  const btn = andPublish ? document.getElementById('publish-btn') : document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.textContent = andPublish ? 'Saving & Publishing...' : 'Saving...';
+
+  try {
+    await api('PUT', `/admin/tests/${testId}/questions`, { questions: qs });
+    if (andPublish) {
+      await api('PUT', `/admin/tests/${testId}/status`, { status: 'available' });
+      showAlert(document.getElementById('alert'), `Test published with ${qs.length} questions! Students can now take it.`, 'success');
+    } else {
+      showAlert(document.getElementById('alert'), `${qs.length} questions saved as draft.`, 'success');
+    }
+  } catch (err) {
+    showAlert(document.getElementById('alert'), err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = andPublish ? 'Save & Publish Test' : 'Save Questions';
+  }
+}
+</script>
+</body>
+</html>
