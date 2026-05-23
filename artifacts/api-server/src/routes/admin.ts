@@ -31,7 +31,20 @@ router.post("/tests", (req, res) => {
 });
 
 router.delete("/tests/:id", (req, res) => {
-  db.prepare("DELETE FROM tests WHERE id = ?").run(Number(req.params.id));
+  const testId = Number(req.params.id);
+  runTransaction(() => {
+    // ai_cache → questions (no cascade declared)
+    db.prepare(
+      "DELETE FROM ai_cache WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)"
+    ).run(testId);
+    // answers → attempts (no cascade declared on attempts.test_id)
+    db.prepare(
+      "DELETE FROM answers WHERE attempt_id IN (SELECT id FROM attempts WHERE test_id = ?)"
+    ).run(testId);
+    db.prepare("DELETE FROM attempts WHERE test_id = ?").run(testId);
+    // questions cascade from test via ON DELETE CASCADE
+    db.prepare("DELETE FROM tests WHERE id = ?").run(testId);
+  });
   res.json({ ok: true });
 });
 
@@ -144,9 +157,14 @@ router.get("/students", (_req, res) => {
 });
 
 router.delete("/students/:id", (req, res) => {
-  db.prepare("DELETE FROM users WHERE id = ? AND role = 'student'").run(
-    Number(req.params.id)
-  );
+  const userId = Number(req.params.id);
+  runTransaction(() => {
+    db.prepare(
+      "DELETE FROM answers WHERE attempt_id IN (SELECT id FROM attempts WHERE user_id = ?)"
+    ).run(userId);
+    db.prepare("DELETE FROM attempts WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM users WHERE id = ? AND role = 'student'").run(userId);
+  });
   res.json({ ok: true });
 });
 
