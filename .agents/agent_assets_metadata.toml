@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "oe3NiVSaM2kEqaBcEa6W5"
+uri = "file://mocktest-source.tar.gz"
+type = "unspecified"
+title = "MockTest Source Code"
