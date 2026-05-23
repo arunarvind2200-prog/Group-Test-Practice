@@ -285,22 +285,25 @@ function collectQuestions() {
 
 async function saveQuestions(andPublish) {
   const qs = collectQuestions();
-  if (!qs.length) return showAlert(document.getElementById('alert'), 'Add at least one question with an image or options');
+  const alertEl = document.getElementById('alert');
+  if (!qs.length) return showAlert(alertEl, 'Add at least one question. Upload an image or fill in options for at least one row.');
 
   const btn = andPublish ? document.getElementById('publish-btn') : document.getElementById('save-btn');
   btn.disabled = true;
   btn.textContent = andPublish ? 'Saving & Publishing...' : 'Saving...';
+  hideAlert(alertEl);
 
   try {
     await api('PUT', `/admin/tests/${testId}/questions`, { questions: qs });
     if (andPublish) {
       await api('PUT', `/admin/tests/${testId}/status`, { status: 'available' });
-      showAlert(document.getElementById('alert'), `Test published with ${qs.length} questions!`, 'success');
+      showAlert(alertEl, `✓ Test published with ${qs.length} questions! Students can now take it.`, 'success');
     } else {
-      showAlert(document.getElementById('alert'), `${qs.length} questions saved as draft.`, 'success');
+      showAlert(alertEl, `✓ ${qs.length} questions saved as draft.`, 'success');
     }
   } catch (err) {
-    showAlert(document.getElementById('alert'), err.message);
+    showAlert(alertEl, `Save failed: ${err.message}. Check the browser console for details.`);
+    console.error('Save questions error:', err);
   } finally {
     btn.disabled = false;
     btn.textContent = andPublish ? 'Save & Publish' : 'Save Draft';

@@ -135,6 +135,16 @@ let filterSubj = null, filteredIndices = [];
 
     questionStartTime = Date.now();
 
+    if (!questions.length) {
+      document.getElementById('loading-state').innerHTML = `
+        <div class="alert alert-error" style="max-width:480px;margin:0 auto">
+          <strong>No questions found for this test.</strong><br>
+          The admin needs to save questions before students can take the exam.
+          <br><br><a href="/student" class="btn btn-secondary">← Back to Dashboard</a>
+        </div>`;
+      return;
+    }
+
     document.getElementById('loading-state').style.display = 'none';
     document.getElementById('exam-layout').style.display = '';
 

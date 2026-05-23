@@ -70,7 +70,7 @@ router.put("/tests/:id/questions", (req, res) => {
       upsert.run(
         Number(req.params.id),
         q.number,
-        q.text || null,
+        q.text || "",        // empty string keeps NOT NULL constraint happy on old DBs
         q.image_data || null,
         q.option_a || "",
         q.option_b || "",
