@@ -1,10 +1,9 @@
 import { defineConfig } from "vite";
 import path from "path";
 
+// PORT is only needed for dev/preview servers, not for the build step
 const rawPort = process.env.PORT;
-if (!rawPort) throw new Error("PORT environment variable is required but was not provided.");
-const port = Number(rawPort);
-if (Number.isNaN(port) || port <= 0) throw new Error(`Invalid PORT value: "${rawPort}"`);
+const port = rawPort && !isNaN(Number(rawPort)) && Number(rawPort) > 0 ? Number(rawPort) : 18320;
 
 export default defineConfig({
   base: "/",

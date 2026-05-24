@@ -19,12 +19,36 @@ run = "pnpm --filter @workspace/mocktest-web run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/mocktest-web", "run", "build" ]
-publicDir = "artifacts/mocktest-web/dist/public"
+publicDir = "artifacts/mocktest-web/dist"
 serve = "static"
 
 [[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+from = "/admin"
+to = "/admin.html"
+
+[[services.production.rewrites]]
+from = "/admin-upload"
+to = "/admin-upload.html"
+
+[[services.production.rewrites]]
+from = "/admin-settings"
+to = "/admin-settings.html"
+
+[[services.production.rewrites]]
+from = "/student"
+to = "/student.html"
+
+[[services.production.rewrites]]
+from = "/exam"
+to = "/exam.html"
+
+[[services.production.rewrites]]
+from = "/results"
+to = "/results.html"
+
+[[services.production.rewrites]]
+from = "/leaderboard"
+to = "/leaderboard.html"
 
 [services.env]
 PORT = "18320"
